@@ -7,7 +7,7 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# 미니멀한 커스텀 CSS
+# 다크 모드에 맞춘 미니멀 커스텀 CSS
 st.markdown("""
 <style>
     .main-title {
@@ -15,42 +15,43 @@ st.markdown("""
         font-weight: 700;
         letter-spacing: -0.02em;
         margin-bottom: 0.2rem;
+        color: #f9fafb;
     }
     .sub-title {
         font-size: 1rem;
-        color: #666666;
+        color: #9ca3af;
         margin-bottom: 2rem;
     }
     .job-card {
-        border: 1px solid #e5e7eb;
+        border: 1px solid #374151;
         border-radius: 10px;
         padding: 1.4rem;
         height: 100%;
-        background-color: #ffffff;
+        background-color: #1f2937;
     }
     .job-rank {
         font-size: 0.8rem;
         font-weight: 600;
-        color: #888888;
+        color: #38bdf8;
         letter-spacing: 0.05em;
         margin-bottom: 0.4rem;
     }
     .job-title {
         font-size: 1.25rem;
         font-weight: 700;
-        color: #111827;
+        color: #f9fafb;
         margin-bottom: 0.6rem;
     }
     .job-desc {
         font-size: 0.92rem;
-        color: #4b5563;
+        color: #d1d5db;
         line-height: 1.5;
         margin-bottom: 1rem;
     }
     .tag {
         display: inline-block;
-        background-color: #f3f4f6;
-        color: #374151;
+        background-color: #374151;
+        color: #e5e7eb;
         font-size: 0.78rem;
         padding: 0.2rem 0.6rem;
         border-radius: 4px;
@@ -58,13 +59,14 @@ st.markdown("""
         margin-bottom: 0.3rem;
     }
     .summary-box {
-        background-color: #f9fafb;
-        border-left: 3px solid #111827;
+        background-color: #1f2937;
+        border-left: 3px solid #38bdf8;
         padding: 1.2rem 1.4rem;
         margin-top: 1rem;
         font-size: 0.96rem;
         line-height: 1.6;
-        color: #374151;
+        color: #e5e7eb;
+        border-radius: 0 6px 6px 0;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -207,129 +209,4 @@ MBTI_DATA = {
         "stats": {"분석력": 65, "창의력": 90, "협업력": 75, "실행력": 70, "소통력": 70, "집중력": 85},
         "jobs": [
             ("작곡가 / 프로듀서", "순간의 감정과 영감을 자유롭게 사운드와 멜로디로 풀어냅니다.", ["음악", "편곡", "감성"]),
-            ("공간 / 인테리어 디자이너", "조화로운 색감과 배치를 통해 편안한 공간을 연출합니다.", ["미감", "공간", "디테일"]),
-            ("영상 편집자", "섬세한 리듬감과 시각적 완성도로 콘텐츠의 밀도를 높입니다.", ["편집", "색보정", "리듬"]),
-        ]
-    },
-    "ESTP": {
-        "summary": "빠른 상황 판단력과 현장 적응력으로 즉각적인 성과를 내는 유형입니다.",
-        "partner": "ISFJ, ISTJ",
-        "stats": {"분석력": 75, "창의력": 75, "협업력": 80, "실행력": 95, "소통력": 85, "집중력": 70},
-        "jobs": [
-            ("기술 영업(Sales Engineer)", "현장의 요구를 빠르게 파악해 기술 솔루션을 설득력 있게 제안합니다.", ["협상", "기술", "대응력"]),
-            ("스포츠 에이전트", "치열한 협상과 빠른 판단으로 선수의 가치를 극대화합니다.", ["네트워킹", "추진력", "현장"]),
-            ("응급구조사 / 소방관", "위기 상황에서도 침착하고 신속하게 행동해 문제를 해결합니다.", ["순발력", "판단", "현장대응"]),
-        ]
-    },
-    "ESFP": {
-        "summary": "현장의 분위기를 읽고 에너지와 즐거움을 전파하는 실천형 유형입니다.",
-        "partner": "ISFJ, ISTJ",
-        "stats": {"분석력": 60, "창의력": 85, "협업력": 95, "실행력": 80, "소통력": 95, "집중력": 65},
-        "jobs": [
-            ("공연 기획자", "관객과 아티스트가 호흡하는 역동적인 무대를 설계합니다.", ["현장감각", "기획", "소통"]),
-            ("크리에이터 / 방송인", "자연스러운 표현력과 순발력으로 대중과 활발히 소통합니다.", ["표현력", "트렌드", "매력"]),
-            ("패션 / 비주얼 스타일리스트", "감각적인 트렌드 이해도로 개성과 콘셉트를 극대화합니다.", ["스타일", "트렌드", "시각"]),
-        ]
-    },
-}
-
-def make_radar_chart(stats_dict):
-    categories = list(stats_dict.keys())
-    values = list(stats_dict.values())
-    # 육각형을 닫아주기 위해 첫 번째 값을 마지막에 추가
-    categories_closed = categories + [categories[0]]
-    values_closed = values + [values[0]]
-
-    fig = go.Figure()
-    fig.add_trace(go.Scatterpolar(
-        r=values_closed,
-        theta=categories_closed,
-        fill='toself',
-        fillcolor='rgba(17, 24, 39, 0.15)',
-        line=dict(color='#111827', width=2),
-        marker=dict(size=6, color='#111827'),
-        hovertemplate='%{theta}: %{r}%<extra></extra>'
-    ))
-
-    fig.update_layout(
-        polar=dict(
-            radialaxis=dict(
-                visible=True,
-                range=[0, 100],
-                showticklabels=False,
-                gridcolor='#e5e7eb',
-                linecolor='rgba(0,0,0,0)'
-            ),
-            angularaxis=dict(
-                tickfont=dict(size=13, color='#374151'),
-                gridcolor='#e5e7eb',
-                linecolor='#d1d5db'
-            ),
-            bgcolor='rgba(0,0,0,0)'
-        ),
-        showlegend=False,
-        margin=dict(l=40, r=40, t=30, b=30),
-        height=320,
-        paper_bgcolor='rgba(0,0,0,0)',
-        plot_bgcolor='rgba(0,0,0,0)'
-    )
-    return fig
-
-# --- 상단 헤더 ---
-st.markdown('<div class="main-title">MBTI Career Guide</div>', unsafe_allow_html=True)
-st.markdown('<div class="sub-title">성향 유형에 맞는 추천 직업과 핵심 역량 밸런스를 확인하세요.</div>', unsafe_allow_html=True)
-
-# --- 선택 영역 ---
-col_select, col_btn, col_empty = st.columns([2, 1, 3])
-with col_select:
-    selected_mbti = st.selectbox(
-        "MBTI 유형 선택",
-        options=list(MBTI_DATA.keys()),
-        index=1,
-        label_visibility="collapsed"
-    )
-with col_btn:
-    submit = st.button("결과 보기", type="primary", use_container_width=True)
-
-st.divider()
-
-# --- 결과 영역 ---
-if submit or "last_mbti" in st.session_state:
-    if submit:
-        st.session_state["last_mbti"] = selected_mbti
-
-    current_mbti = st.session_state["last_mbti"]
-    data = MBTI_DATA[current_mbti]
-
-    # 1. 프로필 요약 + 육각형 레이더 차트
-    col_info, col_chart = st.columns([1.2, 1])
-
-    with col_info:
-        st.subheader(f"{current_mbti} Profile")
-        st.markdown(
-            f'<div class="summary-box">{data["summary"]}<br><br>'
-            f'<b>시너지가 좋은 유형:</b> {data["partner"]}</div>',
-            unsafe_allow_html=True
-        )
-
-    with col_chart:
-        fig = make_radar_chart(data["stats"])
-        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
-
-    st.subheader("Recommended Careers")
-
-    # 2. 추천 직업 카드 3열 배치
-    job_cols = st.columns(3)
-    for idx, (col, (title, desc, tags)) in enumerate(zip(job_cols, data["jobs"]), start=1):
-        tags_html = "".join([f'<span class="tag">#{t}</span>' for t in tags])
-        with col:
-            st.markdown(f"""
-            <div class="job-card">
-                <div class="job-rank">OPTION 0{idx}</div>
-                <div class="job-title">{title}</div>
-                <div class="job-desc">{desc}</div>
-                <div>{tags_html}</div>
-            </div>
-            """, unsafe_allow_html=True)
-else:
-    st.info("위에서 MBTI 유형을 선택하고 '결과 보기'를 눌러주세요.")
+            ("공간 / 인테리어 디자이너", "조
