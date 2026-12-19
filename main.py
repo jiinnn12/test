@@ -6,7 +6,7 @@ import os
 st.set_page_config(page_title="VALORANT: BUSAN 2D (HARBOR)", layout="wide")
 
 # ==========================================
-# 스타일 폴더 안의 이미지를 게임에 쓸 수 있게 변환하는 함수
+# style 폴더 안의 이미지를 게임에 쓸 수 있게 변환하는 함수
 # ==========================================
 def img_to_base64(path):
     if os.path.exists(path):
@@ -18,7 +18,7 @@ def img_to_base64(path):
         return f"data:image/{ext};base64,{encoded}"
     return ""
 
-# 여기서 파일 이름만 네가 올린 실제 파일 이름으로 맞춰줘!
+# 파일 이름이 다르면 여기만 실제 파일 이름으로 맞춰줘!
 BG_IMG_DATA = img_to_base64("style/busan_bg.png")
 HARBOR_IMG_DATA = img_to_base64("style/harbor.png")
 
@@ -48,7 +48,7 @@ game_html = f"""
   * {{ box-sizing: border-box; user-select: none; }}
   body {{
     margin: 0;
-    background: #0f1923;
+    background: transparent;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -61,7 +61,7 @@ game_html = f"""
     justify-content: space-between;
     align-items: center;
     padding: 8px 16px;
-    background: #1b2733;
+    background: rgba(27, 39, 51, 0.92);
     border-bottom: 2px solid #06b6d4;
     font-weight: bold;
     font-size: 13.5px;
@@ -89,9 +89,12 @@ game_html = f"""
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 8px 4px;
+    padding: 8px 10px;
+    margin-top: 4px;
+    background: rgba(15, 25, 35, 0.78);
+    border-radius: 6px;
     font-size: 13px;
-    color: #9bb1c9;
+    color: #e2e8f0;
   }}
   button {{
     background: #06b6d4;
@@ -154,9 +157,7 @@ game_html = f"""
 </div>
 
 <script>
-// ==========================================
-// 교육과 친구가 문제/힌트를 자유롭게 추가·수정하는 곳!
-// ==========================================
+// 교육과 친구가 문제/힌트를 추가·수정하는 곳!
 const BUSAN_QUIZZES = [
   {{
     q: "2026년 9월, 발로란트 VCT 퍼시픽 결승전이 열린 부산의 체육관은?",
@@ -178,15 +179,7 @@ const BUSAN_QUIZZES = [
   }}
 ];
 
-const BG_IMG_URL = "{BG_IMG_DATA}";
 const HARBOR_IMG_URL = "{HARBOR_IMG_DATA}";
-
-const bgImg = new Image();
-let bgLoaded = false;
-if (BG_IMG_URL) {{
-  bgImg.onload = () => bgLoaded = true;
-  bgImg.src = BG_IMG_URL;
-}}
 
 const harborImg = new Image();
 let harborLoaded = false;
@@ -417,7 +410,6 @@ function update(dt) {{
     }}
   }}
 
-  // A/B 사이트에서 F키 누르면 부산 퀴즈 팝업 오픈!
   if (!spike.planted && !quizOpen) {{
     let inSite = sites.find(s => Math.hypot(player.x - s.x, player.y - s.y) < s.r);
     if (inSite && keys['KeyF']) {{
@@ -483,13 +475,12 @@ function update(dt) {{
 function draw() {{
   ctx.clearRect(0, 0, W, H);
 
-  if (bgLoaded) {{
-    ctx.drawImage(bgImg, 0, 0, W, H);
-  }} else {{
-    ctx.strokeStyle = 'rgba(255,255,255,0.04)';
-    for (let x = 0; x < W; x += 45) {{ ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }}
-    for (let y = 0; y < H; y += 45) {{ ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }}
-  }}
+  // 게임 화면 안쪽은 깔끔한 어두운 격자 배경 유지
+  ctx.fillStyle = '#12212e';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  for (let x = 0; x < W; x += 45) {{ ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }}
+  for (let y = 0; y < H; y += 45) {{ ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }}
 
   for (let s of sites) {{
     ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
