@@ -1,23 +1,28 @@
 
 CHARACTERS = {
-    "Harbor": {
-        "name": "하버",
-        "color": "#2196F3",
+    "Sova": {
+        "name": "소바",
+        "image": "images/sova.png",
         "speed": 4
     },
     "Jett": {
         "name": "제트",
-        "color": "#B8E5F5",
+        "image": "images/jett.png",
         "speed": 6
     },
-    "Phoenix": {
-        "name": "피닉스",
-        "color": "#FF8C32",
+    "Harbor": {
+        "name": "하버",
+        "image": "images/harbor.png",
         "speed": 4
+    },
+    "Neon": {
+        "name": "네온",
+        "image": "images/neon.png",
+        "speed": 7
     },
     "Sage": {
         "name": "세이지",
-        "color": "#55D6C2",
+        "image": "images/sage.png",
         "speed": 3
     }
 }
