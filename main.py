@@ -30,7 +30,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 st.title("VALORANT : BUSAN (Harbor Edition)")
-st.caption("이동: WASD | 조준·사격: 좌클릭 | 스파이크 설치: A/B 구역에서 F 꾹 | 재장전: R | 해만(물 방패): Q | 만조(물 장벽): E")
+st.caption("이동: WASD | 조준·사격: 좌클릭 | 스파이크 설치(퀴즈): A/B 구역에서 F | 재장전: R | 해만(물 방패): Q | 만조(물 장벽): E")
 
 game_html = f"""
 <!DOCTYPE html>
@@ -96,6 +96,26 @@ game_html = f"""
     cursor: pointer;
   }}
   button:hover {{ background: #22d3ee; }}
+  #quizModal {{
+    display: none;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: #1b2733;
+    border: 2px solid #06b6d4;
+    border-radius: 10px;
+    padding: 20px;
+    width: 420px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.75);
+    z-index: 999;
+    text-align: center;
+  }}
+  #quizOptions {{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }}
 </style>
 </head>
 <body>
@@ -114,12 +134,43 @@ game_html = f"""
 
 <canvas id="game" width="900" height="540"></canvas>
 
+<div id="quizModal">
+  <h3 style="margin-top:0; color:#22d3ee;">💣 스파이크 설치 인증 (부산 퀴즈)</h3>
+  <p id="quizQuestion" style="font-size:15px; line-height:1.5; margin-bottom:14px;"></p>
+  <div id="quizOptions"></div>
+  <p id="quizHint" style="font-size:12.5px; color:#facc15; margin-top:12px; min-height:18px;"></p>
+</div>
+
 <div id="controls">
-  <span id="statusMsg">A 또는 B 사이트에서 F키를 눌러 스파이크를 설치하거나 적을 처치하세요!</span>
+  <span id="statusMsg">A 또는 B 사이트에서 F키를 눌러 부산 퀴즈를 풀고 스파이크를 설치하세요!</span>
   <button onclick="resetRound()">새 라운드 시작</button>
 </div>
 
 <script>
+// ==========================================
+// 교육과 친구가 문제/힌트를 자유롭게 추가·수정하는 곳!
+// ==========================================
+const BUSAN_QUIZZES = [
+  {{
+    q: "2026년 9월, 발로란트 VCT 퍼시픽 결승전이 열린 부산의 체육관은?",
+    options: ["사직실내체육관", "장충체육관", "잠실실내체육관", "고척스카이돔"],
+    answer: 0,
+    hint: "힌트: 부산의 대표 야구장(사직야구장) 바로 옆에 있어요!"
+  }},
+  {{
+    q: "알록달록한 집들과 좁은 골목길로 유명해 '한국의 마추픽추'라 불리는 부산의 마을은?",
+    options: ["감천문화마을", "전주한옥마을", "안동하회마을", "북촌한옥마을"],
+    answer: 0,
+    hint: "힌트: 부산 사하구에 위치해 있고, 어린왕자 포토존이 유명해요."
+  }},
+  {{
+    q: "부산 광안리 해수욕장 앞바다를 가로지르는 대표적인 현수교의 이름은?",
+    options: ["광안대교", "마포대교", "반포대교", "인천대교"],
+    answer: 0,
+    hint: "힌트: 밤마다 화려한 조명이 켜지고 드론쇼와 함께 보는 다리예요!"
+  }}
+];
+
 const BG_IMG_URL = "{BG_IMG_DATA}";
 const HARBOR_IMG_URL = "{HARBOR_IMG_DATA}";
 
@@ -164,6 +215,10 @@ let gameState, winCount = 0, loseCount = 0;
 let roundTime = 45;
 let lastTime = performance.now();
 
+let quizOpen = false;
+let currentQuiz = null;
+let targetSiteName = '';
+
 function initGame() {{
   player = {{
     x: 80, y: H/2, r: 16, speed: 195, hp: 100,
@@ -180,7 +235,6 @@ function initGame() {{
   ];
   spike = {{
     planted: false, x: 0, y: 0,
-    plantProgress: 0, plantTime: 1.5,
     detonateTimer: 10.0, siteName: ''
   }};
   enemies = [
@@ -191,10 +245,49 @@ function initGame() {{
   ];
   roundTime = 45;
   gameState = 'playing';
-  document.getElementById('statusMsg').textContent = 'A 또는 B 사이트에서 F키를 눌러 스파이크를 설치하거나 적을 처치하세요!';
+  quizOpen = false;
+  document.getElementById('quizModal').style.display = 'none';
+  document.getElementById('statusMsg').textContent = 'A 또는 B 사이트에서 F키를 눌러 부산 퀴즈를 풀고 스파이크를 설치하세요!';
 }}
 
 function resetRound() {{ initGame(); }}
+
+function openQuiz(siteName) {{
+  quizOpen = true;
+  targetSiteName = siteName;
+  currentQuiz = BUSAN_QUIZZES[Math.floor(Math.random() * BUSAN_QUIZZES.length)];
+
+  document.getElementById('quizQuestion').textContent = currentQuiz.q;
+  document.getElementById('quizHint').textContent = '';
+
+  const optDiv = document.getElementById('quizOptions');
+  optDiv.innerHTML = '';
+
+  currentQuiz.options.forEach((opt, idx) => {{
+    const btn = document.createElement('button');
+    btn.textContent = opt;
+    btn.style.width = '100%';
+    btn.style.padding = '8px';
+    btn.onclick = () => checkQuizAnswer(idx);
+    optDiv.appendChild(btn);
+  }});
+
+  document.getElementById('quizModal').style.display = 'block';
+}}
+
+function checkQuizAnswer(selectedIdx) {{
+  if (selectedIdx === currentQuiz.answer) {{
+    document.getElementById('quizModal').style.display = 'none';
+    quizOpen = false;
+    spike.planted = true;
+    spike.x = player.x;
+    spike.y = player.y;
+    spike.siteName = targetSiteName;
+    document.getElementById('statusMsg').textContent = `정답! ${{targetSiteName}} 사이트에 스파이크 설치 완료! 폭발까지 버티세요!`;
+  }} else {{
+    document.getElementById('quizHint').textContent = currentQuiz.hint;
+  }}
+}}
 
 function circleRectCollide(cx, cy, cr, rx, ry, rw, rh) {{
   let testX = Math.max(rx, Math.min(cx, rx + rw));
@@ -226,7 +319,7 @@ function resolveWalls(ent) {{
 
 window.addEventListener('keydown', e => {{
   keys[e.code] = true;
-  if (gameState !== 'playing') return;
+  if (gameState !== 'playing' || quizOpen) return;
   if (e.code === 'KeyR' && player.reloadTimer <= 0 && player.ammo < player.maxAmmo) player.reloadTimer = 1.0;
   if (e.code === 'KeyQ' && player.qCooldown <= 0) {{
     cove = {{ active: true, x: player.x, y: player.y, r: 52, timer: 4.5 }};
@@ -252,7 +345,7 @@ canvas.addEventListener('mousemove', e => {{
   mouse.y = e.clientY - rect.top;
 }});
 canvas.addEventListener('mousedown', () => {{
-  if (gameState !== 'playing') return;
+  if (gameState !== 'playing' || quizOpen) return;
   if (player.ammo > 0 && player.reloadTimer <= 0) {{
     shoot(player.x, player.y, player.angle, 'player', 680, 30);
     player.ammo--;
@@ -277,7 +370,7 @@ function endRound(win, msg) {{
 }}
 
 function update(dt) {{
-  if (gameState !== 'playing') return;
+  if (gameState !== 'playing' || quizOpen) return;
 
   if (!spike.planted) {{
     roundTime -= dt;
@@ -317,15 +410,13 @@ function update(dt) {{
     }}
   }}
 
-  if (!spike.planted) {{
+  // A/B 사이트에서 F키 누르면 부산 퀴즈 팝업 오픈!
+  if (!spike.planted && !quizOpen) {{
     let inSite = sites.find(s => Math.hypot(player.x - s.x, player.y - s.y) < s.r);
     if (inSite && keys['KeyF']) {{
-      spike.plantProgress += dt;
-      if (spike.plantProgress >= spike.plantTime) {{
-        spike.planted = true; spike.x = player.x; spike.y = player.y; spike.siteName = inSite.name;
-        document.getElementById('statusMsg').textContent = `${{inSite.name}} 사이트 설치 완료! 폭발까지 버티세요!`;
-      }}
-    }} else spike.plantProgress = 0;
+      keys['KeyF'] = false;
+      openQuiz(inSite.name);
+    }}
   }}
 
   let aliveEnemies = 0;
@@ -385,7 +476,6 @@ function update(dt) {{
 function draw() {{
   ctx.clearRect(0, 0, W, H);
 
-  // 배경 이미지 (style 폴더에 넣은 이미지가 있으면 그걸 그림!)
   if (bgLoaded) {{
     ctx.drawImage(bgImg, 0, 0, W, H);
   }} else {{
@@ -394,7 +484,6 @@ function draw() {{
     for (let y = 0; y < H; y += 45) {{ ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }}
   }}
 
-  // A, B 사이트
   for (let s of sites) {{
     ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(255, 70, 85, 0.16)'; ctx.fill();
@@ -403,13 +492,11 @@ function draw() {{
     ctx.fillText(s.name, s.x, s.y);
   }}
 
-  // 엄폐물
   for (let w of walls) {{
     ctx.fillStyle = w.color; ctx.fillRect(w.x, w.y, w.w, w.h);
     ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 2; ctx.strokeRect(w.x, w.y, w.w, w.h);
   }}
 
-  // 아이템
   for (let item of items) {{
     if (!item.active) continue;
     ctx.beginPath(); ctx.arc(item.x, item.y, 12, 0, Math.PI * 2);
@@ -418,7 +505,6 @@ function draw() {{
     ctx.fillText(item.type === 'heal' ? '+' : 'A', item.x, item.y + 1);
   }}
 
-  // 하버 물 스킬 (Q, E)
   if (cove.active) {{
     ctx.beginPath(); ctx.arc(cove.x, cove.y, cove.r, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(6, 182, 212, 0.25)'; ctx.fill();
@@ -430,19 +516,13 @@ function draw() {{
     ctx.strokeStyle = '#a5f3fc'; ctx.lineWidth = 4; ctx.stroke();
   }}
 
-  // 스파이크
   if (spike.planted) {{
     let pulse = (Math.sin(performance.now() / 120) + 1) * 10;
     ctx.beginPath(); ctx.arc(spike.x, spike.y, 10 + pulse, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(255, 70, 85, 0.35)'; ctx.fill();
     ctx.fillStyle = '#ff4655'; ctx.fillRect(spike.x - 6, spike.y - 6, 12, 12);
   }}
-  if (!spike.planted && spike.plantProgress > 0) {{
-    ctx.fillStyle = '#000'; ctx.fillRect(player.x - 25, player.y - 34, 50, 8);
-    ctx.fillStyle = '#facc15'; ctx.fillRect(player.x - 24, player.y - 33, 48 * (spike.plantProgress / spike.plantTime), 6);
-  }}
 
-  // 적 봇
   for (let e of enemies) {{
     if (!e.alive) continue;
     ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
@@ -450,7 +530,6 @@ function draw() {{
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
   }}
 
-  // 플레이어 (하버 이미지가 있으면 이미지로, 없으면 기본 원으로)
   ctx.save();
   ctx.translate(player.x, player.y);
   ctx.rotate(player.angle);
@@ -464,7 +543,6 @@ function draw() {{
   }}
   ctx.restore();
 
-  // 총알
   for (let b of bullets) {{
     ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, Math.PI * 2);
     ctx.fillStyle = b.owner === 'player' ? '#facc15' : '#fb7185'; ctx.fill();
