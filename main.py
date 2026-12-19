@@ -22,10 +22,17 @@ def img_to_base64(path):
 BG_IMG_DATA = img_to_base64("style/busan_bg.png")
 HARBOR_IMG_DATA = img_to_base64("style/harbor.png")
 
-st.markdown("""
+st.markdown(f"""
     <style>
-        .block-container { padding-top: 1.5rem; padding-bottom: 1rem; }
-        header { visibility: hidden; }
+        /* Streamlit 전체 바깥 여백 배경화면 */
+        .stApp {{
+            background-image: linear-gradient(rgba(15, 25, 35, 0.55), rgba(15, 25, 35, 0.55)), url("{BG_IMG_DATA}");
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+        }}
+        .block-container {{ padding-top: 1.5rem; padding-bottom: 1rem; }}
+        header {{ visibility: hidden; }}
     </style>
 """, unsafe_allow_html=True)
 
