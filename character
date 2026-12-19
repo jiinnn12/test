@@ -1,1 +1,23 @@
 
+CHARACTERS = {
+    "Harbor": {
+        "name": "하버",
+        "color": "#2196F3",
+        "speed": 4
+    },
+    "Jett": {
+        "name": "제트",
+        "color": "#B8E5F5",
+        "speed": 6
+    },
+    "Phoenix": {
+        "name": "피닉스",
+        "color": "#FF8C32",
+        "speed": 4
+    },
+    "Sage": {
+        "name": "세이지",
+        "color": "#55D6C2",
+        "speed": 3
+    }
+}
