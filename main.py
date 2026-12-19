@@ -1,454 +1,924 @@
 ```python
 import streamlit as st
 import streamlit.components.v1 as components
-from pathlib import Path
 import base64
-import json
+import os
 
 st.set_page_config(
-    page_title="VALORANT : BUSAN 2D",
+    page_title="VALORANT: BUSAN 2D",
     layout="wide"
 )
 
-# -----------------------------
-# 캐릭터 설정
-# -----------------------------
+# 이미지 불러오기
+def img_to_base64(path):
+    if os.path.exists(path):
+        with open(path, "rb") as f:
+            encoded = base64.b64encode(f.read()).decode("utf-8")
 
-CHARACTERS = {
-    "소바": {"file": "sova"},
-    "제트": {"file": "jett"},
-    "하버": {"file": "harbor"},
-    "네온": {"file": "neon"},
-    "세이지": {"file": "sage"}
-}
+        ext = path.split(".")[-1].lower()
+        if ext == "jpg":
+            ext = "jpeg"
 
-def load_image(filename):
-    folders = ["image", "images"]
-
-    extensions = [".png", ".jpg", ".jpeg", ".webp"]
-
-    for folder in folders:
-        for ext in extensions:
-            path = Path(folder) / (filename + ext)
-
-            if path.exists():
-                with open(path, "rb") as f:
-                    data = base64.b64encode(f.read()).decode()
-
-                if ext == ".png":
-                    mime = "image/png"
-                elif ext in [".jpg", ".jpeg"]:
-                    mime = "image/jpeg"
-                else:
-                    mime = "image/webp"
-
-                return f"data:{mime};base64,{data}"
+        return f"data:image/{ext};base64,{encoded}"
 
     return ""
 
+BG_IMG_DATA = img_to_base64("style/busan_bg.png")
+HARBOR_IMG_DATA = img_to_base64("style/harbor.png")
 
-# -----------------------------
-# 부산 배경 설정
-# -----------------------------
+st.markdown(f"""
+<style>
+.stApp {{
+    background-image:
+        linear-gradient(rgba(15,25,35,0.55),rgba(15,25,35,0.55)),
+        url("{BG_IMG_DATA}");
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+}}
+.block-container {{
+    padding-top: 1.5rem;
+    padding-bottom: 1rem;
+}}
+header {{
+    visibility: hidden;
+}}
+</style>
+""", unsafe_allow_html=True)
 
-background = load_image("busan_bg")
-
-if background:
-    st.markdown(
-        f"""
-        <style>
-        .stApp {{
-            background-image:
-                linear-gradient(
-                    rgba(5, 15, 30, 0.65),
-                    rgba(5, 15, 30, 0.65)
-                ),
-                url("{background}");
-            background-size: cover;
-            background-position: center;
-            background-attachment: fixed;
-        }}
-
-        h1, h2, h3, p, label {{
-            color: white;
-        }}
-        </style>
-        """,
-        unsafe_allow_html=True
-    )
-
-# -----------------------------
-# 게임 화면
-# -----------------------------
-
-st.title("🎯 VALORANT : BUSAN 2D")
-st.write("마우스로 에너지 탄환을 발사해 목표물을 맞혀 보세요!")
-
-selected = st.selectbox(
-    "캐릭터 선택",
-    list(CHARACTERS.keys())
+st.title("VALORANT : BUSAN")
+st.caption(
+    "WASD 이동 | 마우스 이동 조준 | 좌클릭 발사 | "
+    "F 스파이크 설치 | R 재장전 | Q 물 방패 | E 물 장벽"
 )
 
-player_image = load_image(CHARACTERS[selected]["file"])
-
-if not player_image:
-    st.warning(
-        f"{selected} 이미지가 없어요. "
-        "image 폴더에 캐릭터 사진을 넣어 주세요."
-    )
-
-player_json = json.dumps(player_image)
-
-game_html = """
+game_html = f"""
 <!DOCTYPE html>
 <html>
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 
 <style>
-body {
+* {{
+    box-sizing: border-box;
+    user-select: none;
+}}
+
+body {{
     margin: 0;
-    background: #081525;
+    background: transparent;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     font-family: Arial, sans-serif;
-    overflow: hidden;
-}
-
-canvas {
-    display: block;
-    margin: auto;
-    background: linear-gradient(
-        #123b55,
-        #071a2d
-    );
-    border: 3px solid #00d9ff;
-    border-radius: 10px;
-    cursor: crosshair;
-}
-
-#info {
     color: white;
+}}
+
+#hud {{
+    width: 900px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px;
+    background: rgba(15,25,35,0.95);
+    border-bottom: 2px solid #06b6d4;
+    font-size: 13px;
+    font-weight: bold;
+}}
+
+.badge {{
+    background: #06b6d4;
+    color: #0f1923;
+    padding: 4px 8px;
+    margin-right: 5px;
+}}
+
+#timer {{
+    font-size: 20px;
+    color: #ff4655;
+}}
+
+canvas {{
+    display: block;
+    width: 900px;
+    height: 540px;
+    background: #12212e;
+    border: 2px solid #2b3e50;
+    cursor: crosshair;
+    touch-action: none;
+}}
+
+#controls {{
+    width: 900px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px;
+    background: rgba(15,25,35,0.9);
+    font-size: 13px;
+}}
+
+button {{
+    background: #06b6d4;
+    color: #0f1923;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 4px;
+    font-weight: bold;
+    cursor: pointer;
+}}
+
+button:hover {{
+    background: #22d3ee;
+}}
+
+#quizModal {{
+    display: none;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%,-50%);
+    background: #1b2733;
+    border: 2px solid #06b6d4;
+    border-radius: 10px;
+    padding: 20px;
+    width: 420px;
+    z-index: 999;
     text-align: center;
-    font-size: 18px;
-    padding: 8px;
-}
+}}
+
+#quizOptions {{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}}
 </style>
 </head>
 
 <body>
 
-<div id="info">
-    WASD : 이동 |
-    마우스 클릭 : 에너지 탄환 발사
+<div id="hud">
+    <div>
+        <span class="badge">HARBOR</span>
+        HP: <span id="hp">100</span> |
+        탄약: <span id="ammo">25</span>/25 |
+        Q: <span id="qStat">준비</span> |
+        E: <span id="eStat">준비</span>
+    </div>
+
+    <div id="timer">00:45</div>
+
+    <div>
+        남은 적: <span id="enemiesLeft">4</span> |
+        점수: <span id="score">0 - 0</span>
+    </div>
 </div>
 
 <canvas id="game" width="900" height="540"></canvas>
 
+<div id="quizModal">
+    <h3 style="color:#22d3ee">부산 퀴즈</h3>
+    <p id="quizQuestion"></p>
+    <div id="quizOptions"></div>
+    <p id="quizHint" style="color:#facc15"></p>
+</div>
+
+<div id="controls">
+    <span id="statusMsg">
+        마우스로 조준하고 클릭해서 발사하세요!
+    </span>
+    <button onclick="resetRound()">새 라운드</button>
+</div>
+
 <script>
+const BUSAN_QUIZZES = [
+    {{
+        q: "알록달록한 집들로 유명한 부산의 마을은?",
+        options: ["감천문화마을", "전주한옥마을", "북촌한옥마을"],
+        answer: 0,
+        hint: "부산 사하구에 있는 마을이에요."
+    }},
+    {{
+        q: "광안리 해수욕장 앞에 있는 유명한 다리는?",
+        options: ["광안대교", "인천대교", "마포대교"],
+        answer: 0,
+        hint: "밤에 아름다운 조명이 켜져요."
+    }},
+    {{
+        q: "부산의 대표적인 해수욕장 중 하나는?",
+        options: ["해운대", "경포대", "을왕리"],
+        answer: 0,
+        hint: "부산에서 가장 유명한 해수욕장 중 하나예요."
+    }}
+];
+
+const HARBOR_IMG_URL = "{HARBOR_IMG_DATA}";
+
+const harborImg = new Image();
+let harborLoaded = false;
+
+if (HARBOR_IMG_URL) {{
+    harborImg.onload = () => harborLoaded = true;
+    harborImg.src = HARBOR_IMG_URL;
+}}
+
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 
-const playerImageData = PLAYER_IMAGE;
-const playerImage = new Image();
+const W = canvas.width;
+const H = canvas.height;
 
-let imageReady = false;
+const walls = [
+    {{x:180,y:120,w:90,h:120,color:"#3b82f6"}},
+    {{x:180,y:310,w:90,h:110,color:"#f59e0b"}},
+    {{x:390,y:200,w:120,h:140,color:"#10b981"}},
+    {{x:610,y:90,w:80,h:120,color:"#ec4899"}},
+    {{x:610,y:330,w:80,h:120,color:"#6366f1"}},
+    {{x:410,y:40,w:80,h:60,color:"#0ea5e9"}},
+    {{x:410,y:440,w:80,h:60,color:"#f97316"}}
+];
 
-if (playerImageData) {
-    playerImage.onload = () => imageReady = true;
-    playerImage.src = playerImageData;
-}
+const sites = [
+    {{name:"A",x:740,y:110,r:65}},
+    {{name:"B",x:740,y:420,r:65}}
+];
 
-let player = {
+let keys = {{}};
+
+let mouse = {{
     x: 450,
-    y: 450,
-    size: 42,
-    speed: 5
-};
+    y: 270
+}};
 
-let keys = {};
-let bullets = [];
-let enemies = [];
+let player;
+let enemies;
+let bullets;
+let items;
+let cove;
+let waterWall;
+let spike;
 
-let score = 0;
-let gameOver = false;
-let spawnTimer = 0;
+let gameState = "playing";
+let winCount = 0;
+let loseCount = 0;
+let roundTime = 45;
 
-let mouse = {
-    x: 450,
-    y: 200
-};
+let lastTime = performance.now();
+let quizOpen = false;
+let currentQuiz = null;
+let targetSiteName = "";
 
-document.addEventListener("keydown", (e) => {
-    keys[e.key.toLowerCase()] = true;
-});
+function initGame() {{
+    player = {{
+        x:80,
+        y:270,
+        r:16,
+        speed:195,
+        hp:100,
+        angle:0,
+        ammo:25,
+        maxAmmo:25,
+        reloadTimer:0,
+        qCooldown:0,
+        eCooldown:0
+    }};
 
-document.addEventListener("keyup", (e) => {
-    keys[e.key.toLowerCase()] = false;
-});
+    bullets = [];
 
-function getMousePosition(e) {
+    enemies = [
+        {{x:560,y:160,r:14,hp:60,shootTimer:1.2,alive:true}},
+        {{x:560,y:390,r:14,hp:60,shootTimer:1.5,alive:true}},
+        {{x:780,y:120,r:14,hp:80,shootTimer:1,alive:true}},
+        {{x:780,y:420,r:14,hp:80,shootTimer:1.8,alive:true}}
+    ];
+
+    items = [
+        {{x:325,y:270,type:"heal",active:true}},
+        {{x:545,y:65,type:"ammo",active:true}},
+        {{x:545,y:475,type:"heal",active:true}}
+    ];
+
+    cove = {{
+        active:false,x:0,y:0,r:52,timer:0
+    }};
+
+    waterWall = {{
+        active:false,x1:0,y1:0,x2:0,y2:0,timer:0
+    }};
+
+    spike = {{
+        planted:false,x:0,y:0,detonateTimer:10,siteName:""
+    }};
+
+    roundTime = 45;
+    gameState = "playing";
+    quizOpen = false;
+
+    document.getElementById("quizModal").style.display = "none";
+    document.getElementById("statusMsg").textContent =
+        "마우스로 조준하고 클릭해서 발사하세요!";
+}}
+
+function resetRound() {{
+    initGame();
+}}
+
+function openQuiz(siteName) {{
+    quizOpen = true;
+    targetSiteName = siteName;
+
+    currentQuiz =
+        BUSAN_QUIZZES[
+            Math.floor(Math.random() * BUSAN_QUIZZES.length)
+        ];
+
+    document.getElementById("quizQuestion").textContent =
+        currentQuiz.q;
+
+    document.getElementById("quizHint").textContent = "";
+
+    const optDiv = document.getElementById("quizOptions");
+    optDiv.innerHTML = "";
+
+    currentQuiz.options.forEach((opt, idx) => {{
+        const btn = document.createElement("button");
+        btn.textContent = opt;
+        btn.style.width = "100%";
+        btn.onclick = () => checkQuizAnswer(idx);
+        optDiv.appendChild(btn);
+    }});
+
+    document.getElementById("quizModal").style.display = "block";
+}}
+
+function checkQuizAnswer(idx) {{
+    if (idx === currentQuiz.answer) {{
+        document.getElementById("quizModal").style.display = "none";
+        quizOpen = false;
+
+        spike.planted = true;
+        spike.x = player.x;
+        spike.y = player.y;
+        spike.siteName = targetSiteName;
+
+        document.getElementById("statusMsg").textContent =
+            "정답! " + targetSiteName + " 사이트에 설치 완료!";
+    }} else {{
+        document.getElementById("quizHint").textContent =
+            currentQuiz.hint;
+    }}
+}}
+
+function circleRectCollide(cx,cy,cr,rx,ry,rw,rh) {{
+    let tx = Math.max(rx,Math.min(cx,rx+rw));
+    let ty = Math.max(ry,Math.min(cy,ry+rh));
+    let dx = cx-tx;
+    let dy = cy-ty;
+    return dx*dx+dy*dy < cr*cr;
+}}
+
+function resolveWalls(ent) {{
+    ent.x = Math.max(ent.r,Math.min(W-ent.r,ent.x));
+    ent.y = Math.max(ent.r,Math.min(H-ent.r,ent.y));
+
+    for (let w of walls) {{
+        if (circleRectCollide(
+            ent.x,ent.y,ent.r,w.x,w.y,w.w,w.h
+        )) {{
+            let cx = w.x+w.w/2;
+            let cy = w.y+w.h/2;
+
+            let ox = ent.r+w.w/2-Math.abs(ent.x-cx);
+            let oy = ent.r+w.h/2-Math.abs(ent.y-cy);
+
+            if (ox<oy) ent.x += ent.x<cx ? -ox : ox;
+            else ent.y += ent.y<cy ? -oy : oy;
+        }}
+    }}
+}}
+
+// 마우스 위치를 게임 화면 좌표로 변환
+function updateAim(e) {{
     const rect = canvas.getBoundingClientRect();
 
-    mouse.x = (e.clientX - rect.left) * canvas.width / rect.width;
-    mouse.y = (e.clientY - rect.top) * canvas.height / rect.height;
-}
+    mouse.x =
+        (e.clientX-rect.left)*canvas.width/rect.width;
 
-canvas.addEventListener("mousemove", getMousePosition);
+    mouse.y =
+        (e.clientY-rect.top)*canvas.height/rect.height;
 
-// 마우스를 클릭하면 에너지 탄환 발사
-canvas.addEventListener("mousedown", (e) => {
-    if (gameOver) return;
+    player.angle = Math.atan2(
+        mouse.y-player.y,
+        mouse.x-player.x
+    );
+}}
 
-    getMousePosition(e);
+// 키보드 조작
+window.addEventListener("keydown",e => {{
+    keys[e.code] = true;
 
-    const dx = mouse.x - player.x;
-    const dy = mouse.y - player.y;
-    const distance = Math.sqrt(dx * dx + dy * dy);
+    if (gameState!=="playing" || quizOpen) return;
 
-    if (distance === 0) return;
+    if (
+        e.code==="KeyR" &&
+        player.reloadTimer<=0 &&
+        player.ammo<player.maxAmmo
+    ) {{
+        player.reloadTimer = 1;
+    }}
 
-    bullets.push({
-        x: player.x,
-        y: player.y,
-        vx: dx / distance * 10,
-        vy: dy / distance * 10
-    });
-});
+    if (e.code==="KeyQ" && player.qCooldown<=0) {{
+        cove = {{
+            active:true,
+            x:player.x,
+            y:player.y,
+            r:52,
+            timer:4.5
+        }};
+        player.qCooldown = 8;
+    }}
 
-function drawBackground() {
-    // 부산 바다 느낌의 배경
-    let gradient = ctx.createLinearGradient(
-        0, 0, 0, 540
+    if (e.code==="KeyE" && player.eCooldown<=0) {{
+        waterWall = {{
+            active:true,
+            x1:player.x,
+            y1:player.y,
+            x2:player.x+Math.cos(player.angle)*230,
+            y2:player.y+Math.sin(player.angle)*230,
+            timer:6
+        }};
+        player.eCooldown = 10;
+    }}
+}});
+
+window.addEventListener("keyup",e => {{
+    keys[e.code] = false;
+}});
+
+// 마우스 움직임으로 조준
+canvas.addEventListener("pointermove",e => {{
+    updateAim(e);
+}});
+
+// 마우스 클릭으로 발사
+canvas.addEventListener("pointerdown",e => {{
+    if (e.button !== 0) return;
+    if (gameState!=="playing" || quizOpen) return;
+
+    updateAim(e);
+
+    if (player.ammo<=0 || player.reloadTimer>0) {{
+        document.getElementById("statusMsg").textContent =
+            "탄약이 부족합니다! R키를 눌러 재장전하세요.";
+        return;
+    }}
+
+    // 클릭한 방향을 향해 발사
+    shoot(
+        player.x,
+        player.y,
+        player.angle,
+        "player",
+        680,
+        30
     );
 
-    gradient.addColorStop(0, "#174e70");
-    gradient.addColorStop(1, "#071b32");
+    player.ammo--;
+}});
 
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, 900, 540);
+canvas.addEventListener("contextmenu",e => e.preventDefault());
 
-    // 바다 물결
-    ctx.strokeStyle = "rgba(100,220,255,0.25)";
-    ctx.lineWidth = 2;
+function shoot(x,y,angle,owner,speed,dmg) {{
+    bullets.push({{
+        x:x+Math.cos(angle)*20,
+        y:y+Math.sin(angle)*20,
+        vx:Math.cos(angle)*speed,
+        vy:Math.sin(angle)*speed,
+        owner:owner,
+        dmg:dmg
+    }});
+}}
 
-    for (let i = 0; i < 5; i++) {
+function endRound(win,msg) {{
+    if (gameState!=="playing") return;
+
+    gameState = win ? "win" : "lose";
+
+    if (win) winCount++;
+    else loseCount++;
+
+    document.getElementById("score").textContent =
+        winCount+" - "+loseCount;
+
+    document.getElementById("statusMsg").textContent = msg;
+}}
+
+function update(dt) {{
+    if (gameState!=="playing" || quizOpen) return;
+
+    if (!spike.planted) {{
+        roundTime -= dt;
+
+        if (roundTime<=0) {{
+            endRound(false,"시간 초과! 패배!");
+        }}
+    }} else {{
+        spike.detonateTimer -= dt;
+
+        if (spike.detonateTimer<=0) {{
+            endRound(true,"스파이크 폭발 성공! 승리!");
+        }}
+    }}
+
+    if (player.reloadTimer>0) {{
+        player.reloadTimer -= dt;
+
+        if (player.reloadTimer<=0) {{
+            player.ammo = player.maxAmmo;
+        }}
+    }}
+
+    if (player.qCooldown>0) player.qCooldown -= dt;
+    if (player.eCooldown>0) player.eCooldown -= dt;
+
+    if (cove.active && (cove.timer-=dt)<=0) {{
+        cove.active = false;
+    }}
+
+    if (waterWall.active && (waterWall.timer-=dt)<=0) {{
+        waterWall.active = false;
+    }}
+
+    // 이동
+    let dx=0,dy=0;
+
+    if (keys["KeyW"]) dy--;
+    if (keys["KeyS"]) dy++;
+    if (keys["KeyA"]) dx--;
+    if (keys["KeyD"]) dx++;
+
+    if (dx || dy) {{
+        let len = Math.hypot(dx,dy);
+        player.x += dx/len*player.speed*dt;
+        player.y += dy/len*player.speed*dt;
+    }}
+
+    resolveWalls(player);
+
+    // 이동 중에도 마우스 방향 계속 유지
+    player.angle = Math.atan2(
+        mouse.y-player.y,
+        mouse.x-player.x
+    );
+
+    // 아이템
+    for (let item of items) {{
+        if (
+            item.active &&
+            Math.hypot(player.x-item.x,player.y-item.y)<player.r+14
+        ) {{
+            if (item.type==="heal") {{
+                player.hp = Math.min(100,player.hp+40);
+            }}
+
+            if (item.type==="ammo") {{
+                player.ammo = player.maxAmmo;
+                player.reloadTimer = 0;
+            }}
+
+            item.active = false;
+        }}
+    }}
+
+    // 스파이크 설치
+    if (!spike.planted && keys["KeyF"]) {{
+        let site = sites.find(s =>
+            Math.hypot(player.x-s.x,player.y-s.y)<s.r
+        );
+
+        if (site) {{
+            keys["KeyF"] = false;
+            openQuiz(site.name);
+        }}
+    }}
+
+    // 적 움직임과 발사
+    let aliveEnemies = 0;
+
+    for (let e of enemies) {{
+        if (!e.alive) continue;
+
+        aliveEnemies++;
+
+        let dist = Math.hypot(player.x-e.x,player.y-e.y);
+        let angle = Math.atan2(player.y-e.y,player.x-e.x);
+
+        if (dist<390 && (e.shootTimer-=dt)<=0) {{
+            shoot(
+                e.x,e.y,
+                angle+(Math.random()-0.5)*0.14,
+                "enemy",430,12
+            );
+
+            e.shootTimer = 1+Math.random()*0.8;
+        }}
+    }}
+
+    if (aliveEnemies===0) {{
+        endRound(true,"적 전원 처치! 승리!");
+    }}
+
+    // 탄환 이동과 충돌
+    for (let i=bullets.length-1;i>=0;i--) {{
+        let b = bullets[i];
+
+        b.x += b.vx*dt;
+        b.y += b.vy*dt;
+
+        let outside =
+            b.x<0 || b.x>W || b.y<0 || b.y>H;
+
+        let hitWall = walls.some(w =>
+            b.x>w.x && b.x<w.x+w.w &&
+            b.y>w.y && b.y<w.y+w.h
+        );
+
+        if (outside || hitWall) {{
+            bullets.splice(i,1);
+            continue;
+        }}
+
+        if (b.owner==="enemy") {{
+            if (
+                cove.active &&
+                Math.hypot(b.x-cove.x,b.y-cove.y)<cove.r
+            ) {{
+                bullets.splice(i,1);
+                continue;
+            }}
+
+            if (
+                Math.hypot(b.x-player.x,b.y-player.y)<player.r+3
+            ) {{
+                player.hp -= b.dmg;
+                bullets.splice(i,1);
+
+                if (player.hp<=0) {{
+                    player.hp=0;
+                    endRound(false,"패배!");
+                }}
+            }}
+        }} else {{
+            let hit = false;
+
+            for (let enemy of enemies) {{
+                if (
+                    enemy.alive &&
+                    Math.hypot(b.x-enemy.x,b.y-enemy.y)<enemy.r+4
+                ) {{
+                    enemy.hp -= b.dmg;
+
+                    if (enemy.hp<=0) {{
+                        enemy.alive = false;
+                    }}
+
+                    hit = true;
+                    break;
+                }}
+            }}
+
+            if (hit) bullets.splice(i,1);
+        }}
+    }}
+
+    // 화면 정보
+    document.getElementById("hp").textContent = player.hp;
+
+    document.getElementById("ammo").textContent =
+        player.reloadTimer>0 ? "재장전" : player.ammo;
+
+    document.getElementById("qStat").textContent =
+        player.qCooldown<=0
+        ? "준비"
+        : player.qCooldown.toFixed(1)+"s";
+
+    document.getElementById("eStat").textContent =
+        player.eCooldown<=0
+        ? "준비"
+        : player.eCooldown.toFixed(1)+"s";
+
+    document.getElementById("enemiesLeft").textContent =
+        enemies.filter(e=>e.alive).length;
+
+    document.getElementById("timer").textContent =
+        spike.planted
+        ? "💣 "+spike.detonateTimer.toFixed(1)+"s"
+        : "00:"+String(Math.max(0,Math.ceil(roundTime))).padStart(2,"0");
+}}
+
+function draw() {{
+    ctx.clearRect(0,0,W,H);
+
+    // 배경
+    ctx.fillStyle="#12212e";
+    ctx.fillRect(0,0,W,H);
+
+    ctx.strokeStyle="rgba(255,255,255,0.05)";
+
+    for (let x=0;x<W;x+=45) {{
         ctx.beginPath();
-        ctx.moveTo(0, 300 + i * 45);
-        ctx.lineTo(900, 300 + i * 45);
+        ctx.moveTo(x,0);
+        ctx.lineTo(x,H);
         ctx.stroke();
-    }
+    }}
 
-    // 건물
-    ctx.fillStyle = "#102d43";
-
-    for (let i = 0; i < 12; i++) {
-        let x = i * 85;
-
-        ctx.fillRect(
-            x,
-            170 + (i % 3) * 25,
-            65,
-            230
-        );
-    }
-
-    // 건물 창문
-    ctx.fillStyle = "#53dfff";
-
-    for (let x = 0; x < 900; x += 85) {
-        for (let y = 200; y < 350; y += 35) {
-            ctx.fillRect(x + 12, y, 8, 12);
-            ctx.fillRect(x + 35, y, 8, 12);
-        }
-    }
-}
-
-function drawPlayer() {
-    if (imageReady) {
-        ctx.drawImage(
-            playerImage,
-            player.x - 25,
-            player.y - 25,
-            50,
-            50
-        );
-    } else {
-        ctx.fillStyle = "#00d9ff";
+    for (let y=0;y<H;y+=45) {{
         ctx.beginPath();
-        ctx.arc(
-            player.x,
-            player.y,
-            22,
-            0,
-            Math.PI * 2
-        );
-        ctx.fill();
-    }
-}
+        ctx.moveTo(0,y);
+        ctx.lineTo(W,y);
+        ctx.stroke();
+    }}
 
-function drawBullets() {
-    ctx.fillStyle = "#00f0ff";
-
-    bullets.forEach(b => {
+    // 사이트
+    for (let s of sites) {{
         ctx.beginPath();
-        ctx.arc(b.x, b.y, 6, 0, Math.PI * 2);
+        ctx.arc(s.x,s.y,s.r,0,Math.PI*2);
+        ctx.fillStyle="rgba(255,70,85,0.16)";
         ctx.fill();
 
-        ctx.shadowBlur = 15;
-        ctx.shadowColor = "#00eaff";
-        ctx.fill();
-        ctx.shadowBlur = 0;
-    });
-}
+        ctx.strokeStyle="#ff4655";
+        ctx.lineWidth=2;
+        ctx.setLineDash([6,4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
 
-function drawEnemies() {
-    enemies.forEach(enemy => {
-        ctx.fillStyle = "#ff5268";
+        ctx.fillStyle="#ff4655";
+        ctx.font="bold 28px Arial";
+        ctx.textAlign="center";
+        ctx.fillText(s.name,s.x,s.y);
+    }}
+
+    // 장애물
+    for (let w of walls) {{
+        ctx.fillStyle=w.color;
+        ctx.fillRect(w.x,w.y,w.w,w.h);
+
+        ctx.strokeStyle="rgba(255,255,255,0.3)";
+        ctx.strokeRect(w.x,w.y,w.w,w.h);
+    }}
+
+    // 아이템
+    for (let item of items) {{
+        if (!item.active) continue;
 
         ctx.beginPath();
-        ctx.arc(
-            enemy.x,
-            enemy.y,
-            enemy.size,
-            0,
-            Math.PI * 2
-        );
+        ctx.arc(item.x,item.y,12,0,Math.PI*2);
+
+        ctx.fillStyle =
+            item.type==="heal" ? "#10b981" : "#f59e0b";
+
         ctx.fill();
 
-        ctx.fillStyle = "white";
+        ctx.fillStyle="white";
+        ctx.font="bold 14px Arial";
+        ctx.textAlign="center";
+
+        ctx.fillText(
+            item.type==="heal" ? "+" : "A",
+            item.x,item.y+5
+        );
+    }}
+
+    // Q 방패
+    if (cove.active) {{
         ctx.beginPath();
-        ctx.arc(
-            enemy.x,
-            enemy.y,
-            8,
-            0,
-            Math.PI * 2
-        );
+        ctx.arc(cove.x,cove.y,cove.r,0,Math.PI*2);
+        ctx.fillStyle="rgba(6,182,212,0.25)";
         ctx.fill();
-    });
-}
 
-function spawnEnemy() {
-    enemies.push({
-        x: 40 + Math.random() * 820,
-        y: -20,
-        size: 20,
-        speed: 1.5 + Math.random() * 1.5
-    });
-}
+        ctx.strokeStyle="#22d3ee";
+        ctx.lineWidth=3;
+        ctx.stroke();
+    }}
 
-function update() {
-    if (gameOver) return;
+    // E 물 장벽
+    if (waterWall.active) {{
+        ctx.beginPath();
+        ctx.moveTo(waterWall.x1,waterWall.y1);
+        ctx.lineTo(waterWall.x2,waterWall.y2);
 
-    // 캐릭터 이동
-    if (keys["w"] || keys["arrowup"]) {
-        player.y -= player.speed;
-    }
+        ctx.strokeStyle="rgba(6,182,212,0.8)";
+        ctx.lineWidth=14;
+        ctx.lineCap="round";
+        ctx.stroke();
+    }}
 
-    if (keys["s"] || keys["arrowdown"]) {
-        player.y += player.speed;
-    }
+    // 스파이크
+    if (spike.planted) {{
+        ctx.fillStyle="#ff4655";
+        ctx.fillRect(spike.x-6,spike.y-6,12,12);
+    }}
 
-    if (keys["a"] || keys["arrowleft"]) {
-        player.x -= player.speed;
-    }
+    // 적
+    for (let e of enemies) {{
+        if (!e.alive) continue;
 
-    if (keys["d"] || keys["arrowright"]) {
-        player.x += player.speed;
-    }
+        ctx.beginPath();
+        ctx.arc(e.x,e.y,e.r,0,Math.PI*2);
+        ctx.fillStyle="#ff4655";
+        ctx.fill();
 
-    player.x = Math.max(25, Math.min(875, player.x));
-    player.y = Math.max(25, Math.min(515, player.y));
+        ctx.strokeStyle="white";
+        ctx.lineWidth=2;
+        ctx.stroke();
+    }}
 
-    // 탄환 이동
-    bullets.forEach(b => {
-        b.x += b.vx;
-        b.y += b.vy;
-    });
+    // 플레이어
+    ctx.save();
+    ctx.translate(player.x,player.y);
+    ctx.rotate(player.angle);
 
-    bullets = bullets.filter(
-        b =>
-            b.x > 0 &&
-            b.x < 900 &&
-            b.y > 0 &&
-            b.y < 540
-    );
+    if (harborLoaded) {{
+        ctx.drawImage(harborImg,-22,-22,44,44);
+    }} else {{
+        ctx.beginPath();
+        ctx.arc(0,0,player.r,0,Math.PI*2);
+        ctx.fillStyle="#06b6d4";
+        ctx.fill();
 
-    // 적 생성
-    spawnTimer++;
+        ctx.strokeStyle="white";
+        ctx.stroke();
+    }}
 
-    if (spawnTimer > 65) {
-        spawnEnemy();
-        spawnTimer = 0;
-    }
+    // 캐릭터가 바라보는 방향 표시
+    ctx.fillStyle="#facc15";
+    ctx.fillRect(12,-3,22,6);
 
-    // 적 이동
-    enemies.forEach(enemy => {
-        enemy.y += enemy.speed;
-    });
+    ctx.restore();
 
-    // 탄환과 적 충돌 확인
-    for (let i = enemies.length - 1; i >= 0; i--) {
-        let enemy = enemies[i];
-        let hit = false;
+    // 탄환
+    for (let b of bullets) {{
+        ctx.beginPath();
+        ctx.arc(b.x,b.y,5,0,Math.PI*2);
 
-        for (let j = bullets.length - 1; j >= 0; j--) {
-            let bullet = bullets[j];
+        ctx.fillStyle =
+            b.owner==="player" ? "#facc15" : "#fb7185";
 
-            let dx = enemy.x - bullet.x;
-            let dy = enemy.y - bullet.y;
-            let distance = Math.sqrt(dx * dx + dy * dy);
+        ctx.shadowBlur=12;
+        ctx.shadowColor=ctx.fillStyle;
+        ctx.fill();
+        ctx.shadowBlur=0;
+    }}
 
-            if (distance < enemy.size + 6) {
-                enemies.splice(i, 1);
-                bullets.splice(j, 1);
-                score += 10;
-                hit = true;
-                break;
-            }
-        }
+    // 조준점
+    ctx.beginPath();
+    ctx.arc(mouse.x,mouse.y,8,0,Math.PI*2);
+    ctx.strokeStyle="#ffffff";
+    ctx.lineWidth=1.5;
+    ctx.stroke();
 
-        if (hit) continue;
+    ctx.beginPath();
+    ctx.moveTo(mouse.x-13,mouse.y);
+    ctx.lineTo(mouse.x+13,mouse.y);
+    ctx.moveTo(mouse.x,mouse.y-13);
+    ctx.lineTo(mouse.x,mouse.y+13);
+    ctx.stroke();
 
-        if (enemy.y > 540) {
-            enemies.splice(i, 1);
-        }
-    }
-}
+    // 승리 / 패배
+    if (gameState!=="playing") {{
+        ctx.fillStyle="rgba(0,0,0,0.6)";
+        ctx.fillRect(0,0,W,H);
 
-function drawUI() {
-    ctx.fillStyle = "white";
-    ctx.font = "bold 24px Arial";
+        ctx.fillStyle =
+            gameState==="win" ? "#22d3ee" : "#ff4655";
 
-    ctx.fillText("SCORE : " + score, 20, 35);
-}
+        ctx.font="bold 48px Arial";
+        ctx.textAlign="center";
 
-function loop() {
-    update();
+        ctx.fillText(
+            gameState==="win" ? "VICTORY!" : "DEFEAT",
+            W/2,H/2
+        );
+    }}
+}}
 
-    drawBackground();
-    drawEnemies();
-    drawBullets();
-    drawPlayer();
-    drawUI();
+function loop(now) {{
+    let dt=Math.min((now-lastTime)/1000,0.05);
+    lastTime=now;
+
+    update(dt);
+    draw();
 
     requestAnimationFrame(loop);
-}
+}}
 
-loop();
+initGame();
+requestAnimationFrame(loop);
 </script>
 
 </body>
 </html>
 """
 
-game_html = game_html.replace(
-    "PLAYER_IMAGE",
-    player_json
-)
-
-components.html(
-    game_html,
-    height=600,
-    scrolling=False
-)
+components.html(game_html, height=640, scrolling=False)
 ```
