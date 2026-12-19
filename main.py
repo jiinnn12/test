@@ -1,571 +1,454 @@
+```python
 import streamlit as st
 import streamlit.components.v1 as components
+from pathlib import Path
 import base64
-import os
+import json
 
-st.set_page_config(page_title="VALORANT: BUSAN 2D (HARBOR)", layout="wide")
+st.set_page_config(
+    page_title="VALORANT : BUSAN 2D",
+    layout="wide"
+)
 
-# ==========================================
-# style 폴더 안의 이미지를 게임에 쓸 수 있게 변환하는 함수
-# ==========================================
-def img_to_base64(path):
-    if os.path.exists(path):
-        with open(path, "rb") as f:
-            encoded = base64.b64encode(f.read()).decode("utf-8")
-        ext = path.split(".")[-1].lower()
-        if ext == "jpg":
-            ext = "jpeg"
-        return f"data:image/{ext};base64,{encoded}"
+# -----------------------------
+# 캐릭터 설정
+# -----------------------------
+
+CHARACTERS = {
+    "소바": {"file": "sova"},
+    "제트": {"file": "jett"},
+    "하버": {"file": "harbor"},
+    "네온": {"file": "neon"},
+    "세이지": {"file": "sage"}
+}
+
+def load_image(filename):
+    folders = ["image", "images"]
+
+    extensions = [".png", ".jpg", ".jpeg", ".webp"]
+
+    for folder in folders:
+        for ext in extensions:
+            path = Path(folder) / (filename + ext)
+
+            if path.exists():
+                with open(path, "rb") as f:
+                    data = base64.b64encode(f.read()).decode()
+
+                if ext == ".png":
+                    mime = "image/png"
+                elif ext in [".jpg", ".jpeg"]:
+                    mime = "image/jpeg"
+                else:
+                    mime = "image/webp"
+
+                return f"data:{mime};base64,{data}"
+
     return ""
 
-# 파일 이름이 다르면 여기만 실제 파일 이름으로 맞춰줘!
-BG_IMG_DATA = img_to_base64("style/busan_bg.png")
-HARBOR_IMG_DATA = img_to_base64("style/harbor.png")
 
-st.markdown(f"""
-    <style>
-        /* Streamlit 전체 바깥 여백 배경화면 */
+# -----------------------------
+# 부산 배경 설정
+# -----------------------------
+
+background = load_image("busan_bg")
+
+if background:
+    st.markdown(
+        f"""
+        <style>
         .stApp {{
-            background-image: linear-gradient(rgba(15, 25, 35, 0.55), rgba(15, 25, 35, 0.55)), url("{BG_IMG_DATA}");
+            background-image:
+                linear-gradient(
+                    rgba(5, 15, 30, 0.65),
+                    rgba(5, 15, 30, 0.65)
+                ),
+                url("{background}");
             background-size: cover;
             background-position: center;
             background-attachment: fixed;
         }}
-        .block-container {{ padding-top: 1.5rem; padding-bottom: 1rem; }}
-        header {{ visibility: hidden; }}
-    </style>
-""", unsafe_allow_html=True)
 
-st.title("VALORANT : BUSAN (Harbor Edition)")
-st.caption("이동: WASD | 조준·사격: 좌클릭 | 스파이크 설치(퀴즈): A/B 구역에서 F | 재장전: R | 해만(물 방패): Q | 만조(물 장벽): E")
+        h1, h2, h3, p, label {{
+            color: white;
+        }}
+        </style>
+        """,
+        unsafe_allow_html=True
+    )
 
-game_html = f"""
+# -----------------------------
+# 게임 화면
+# -----------------------------
+
+st.title("🎯 VALORANT : BUSAN 2D")
+st.write("마우스로 에너지 탄환을 발사해 목표물을 맞혀 보세요!")
+
+selected = st.selectbox(
+    "캐릭터 선택",
+    list(CHARACTERS.keys())
+)
+
+player_image = load_image(CHARACTERS[selected]["file"])
+
+if not player_image:
+    st.warning(
+        f"{selected} 이미지가 없어요. "
+        "image 폴더에 캐릭터 사진을 넣어 주세요."
+    )
+
+player_json = json.dumps(player_image)
+
+game_html = """
 <!DOCTYPE html>
 <html>
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
+
 <style>
-  * {{ box-sizing: border-box; user-select: none; }}
-  body {{
+body {
     margin: 0;
-    background: transparent;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    font-family: 'Segoe UI', sans-serif;
-    color: #ece8e1;
-  }}
-  #hud {{
-    width: 900px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 8px 16px;
-    background: rgba(27, 39, 51, 0.92);
-    border-bottom: 2px solid #06b6d4;
-    font-weight: bold;
-    font-size: 13.5px;
-  }}
-  .badge {{
-    background: #06b6d4;
-    color: #0f1923;
-    padding: 2px 8px;
-    border-radius: 3px;
-    margin-right: 6px;
-  }}
-  #timer {{
-    font-size: 20px;
-    color: #ff4655;
-    letter-spacing: 1px;
-  }}
-  canvas {{
-    background: #12212e;
-    border: 2px solid #2b3e50;
-    cursor: crosshair;
+    background: #081525;
+    font-family: Arial, sans-serif;
+    overflow: hidden;
+}
+
+canvas {
     display: block;
-  }}
-  #controls {{
-    width: 900px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 8px 10px;
-    margin-top: 4px;
-    background: rgba(15, 25, 35, 0.78);
-    border-radius: 6px;
-    font-size: 13px;
-    color: #e2e8f0;
-  }}
-  button {{
-    background: #06b6d4;
-    color: #0f1923;
-    border: none;
-    padding: 6px 14px;
-    border-radius: 4px;
-    font-weight: bold;
-    cursor: pointer;
-  }}
-  button:hover {{ background: #22d3ee; }}
-  #quizModal {{
-    display: none;
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    background: #1b2733;
-    border: 2px solid #06b6d4;
+    margin: auto;
+    background: linear-gradient(
+        #123b55,
+        #071a2d
+    );
+    border: 3px solid #00d9ff;
     border-radius: 10px;
-    padding: 20px;
-    width: 420px;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.75);
-    z-index: 999;
+    cursor: crosshair;
+}
+
+#info {
+    color: white;
     text-align: center;
-  }}
-  #quizOptions {{
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }}
+    font-size: 18px;
+    padding: 8px;
+}
 </style>
 </head>
+
 <body>
 
-<div id="hud">
-  <div>
-    <span class="badge">HARBOR</span>
-    HP: <span id="hp">100</span> |
-    탄약: <span id="ammo">25</span>/25 |
-    Q방패: <span id="qStat">준비</span> |
-    E장벽: <span id="eStat">준비</span>
-  </div>
-  <div id="timer">00:45</div>
-  <div>남은 적: <span id="enemiesLeft">4</span> | 라운드: <span id="score">0 - 0</span></div>
+<div id="info">
+    WASD : 이동 |
+    마우스 클릭 : 에너지 탄환 발사
 </div>
 
 <canvas id="game" width="900" height="540"></canvas>
 
-<div id="quizModal">
-  <h3 style="margin-top:0; color:#22d3ee;">💣 스파이크 설치 인증 (부산 퀴즈)</h3>
-  <p id="quizQuestion" style="font-size:15px; line-height:1.5; margin-bottom:14px;"></p>
-  <div id="quizOptions"></div>
-  <p id="quizHint" style="font-size:12.5px; color:#facc15; margin-top:12px; min-height:18px;"></p>
-</div>
-
-<div id="controls">
-  <span id="statusMsg">A 또는 B 사이트에서 F키를 눌러 부산 퀴즈를 풀고 스파이크를 설치하세요!</span>
-  <button onclick="resetRound()">새 라운드 시작</button>
-</div>
-
 <script>
-// 교육과 친구가 문제/힌트를 추가·수정하는 곳!
-const BUSAN_QUIZZES = [
-  {{
-    q: "2026년 9월, 발로란트 VCT 퍼시픽 결승전이 열린 부산의 체육관은?",
-    options: ["사직실내체육관", "장충체육관", "잠실실내체육관", "고척스카이돔"],
-    answer: 0,
-    hint: "힌트: 부산의 대표 야구장(사직야구장) 바로 옆에 있어요!"
-  }},
-  {{
-    q: "알록달록한 집들과 좁은 골목길로 유명해 '한국의 마추픽추'라 불리는 부산의 마을은?",
-    options: ["감천문화마을", "전주한옥마을", "안동하회마을", "북촌한옥마을"],
-    answer: 0,
-    hint: "힌트: 부산 사하구에 위치해 있고, 어린왕자 포토존이 유명해요."
-  }},
-  {{
-    q: "부산 광안리 해수욕장 앞바다를 가로지르는 대표적인 현수교의 이름은?",
-    options: ["광안대교", "마포대교", "반포대교", "인천대교"],
-    answer: 0,
-    hint: "힌트: 밤마다 화려한 조명이 켜지고 드론쇼와 함께 보는 다리예요!"
-  }}
-];
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
 
-const HARBOR_IMG_URL = "{HARBOR_IMG_DATA}";
+const playerImageData = PLAYER_IMAGE;
+const playerImage = new Image();
 
-const harborImg = new Image();
-let harborLoaded = false;
-if (HARBOR_IMG_URL) {{
-  harborImg.onload = () => harborLoaded = true;
-  harborImg.src = HARBOR_IMG_URL;
-}}
+let imageReady = false;
 
-const canvas = document.getElementById('game');
-const ctx = canvas.getContext('2d');
-const W = canvas.width;
-const H = canvas.height;
+if (playerImageData) {
+    playerImage.onload = () => imageReady = true;
+    playerImage.src = playerImageData;
+}
 
-const walls = [
-  {{x: 180, y: 120, w: 90, h: 120, color: '#3b82f6'}},
-  {{x: 180, y: 310, w: 90, h: 110, color: '#f59e0b'}},
-  {{x: 390, y: 200, w: 120, h: 140, color: '#10b981'}},
-  {{x: 610, y: 90, w: 80, h: 120, color: '#ec4899'}},
-  {{x: 610, y: 330, w: 80, h: 120, color: '#6366f1'}},
-  {{x: 410, y: 40, w: 80, h: 60, color: '#0ea5e9'}},
-  {{x: 410, y: 440, w: 80, h: 60, color: '#f97316'}},
-];
+let player = {
+    x: 450,
+    y: 450,
+    size: 42,
+    speed: 5
+};
 
-const sites = [
-  {{name: 'A', x: 740, y: 110, r: 65}},
-  {{name: 'B', x: 740, y: 420, r: 65}}
-];
+let keys = {};
+let bullets = [];
+let enemies = [];
 
-let keys = {{}};
-let mouse = {{x: W/2, y: H/2}};
-let player, enemies, bullets, spike, items, cove, waterWall;
-let gameState, winCount = 0, loseCount = 0;
-let roundTime = 45;
-let lastTime = performance.now();
+let score = 0;
+let gameOver = false;
+let spawnTimer = 0;
 
-let quizOpen = false;
-let currentQuiz = null;
-let targetSiteName = '';
+let mouse = {
+    x: 450,
+    y: 200
+};
 
-function initGame() {{
-  player = {{
-    x: 80, y: H/2, r: 16, speed: 195, hp: 100,
-    angle: 0, ammo: 25, maxAmmo: 25, reloadTimer: 0,
-    qCooldown: 0, eCooldown: 0
-  }};
-  bullets = [];
-  cove = {{ active: false, x: 0, y: 0, r: 52, timer: 0 }};
-  waterWall = {{ active: false, x1: 0, y1: 0, x2: 0, y2: 0, timer: 0 }};
-  items = [
-    {{ x: 325, y: 270, type: 'heal', active: true }},
-    {{ x: 545, y: 65, type: 'ammo', active: true }},
-    {{ x: 545, y: 475, type: 'heal', active: true }}
-  ];
-  spike = {{
-    planted: false, x: 0, y: 0,
-    detonateTimer: 10.0, siteName: ''
-  }};
-  enemies = [
-    {{x: 560, y: 160, r: 14, hp: 60, shootTimer: 1.2, alive: true}},
-    {{x: 560, y: 390, r: 14, hp: 60, shootTimer: 1.5, alive: true}},
-    {{x: 780, y: 120, r: 14, hp: 80, shootTimer: 1.0, alive: true}},
-    {{x: 780, y: 420, r: 14, hp: 80, shootTimer: 1.8, alive: true}}
-  ];
-  roundTime = 45;
-  gameState = 'playing';
-  quizOpen = false;
-  document.getElementById('quizModal').style.display = 'none';
-  document.getElementById('statusMsg').textContent = 'A 또는 B 사이트에서 F키를 눌러 부산 퀴즈를 풀고 스파이크를 설치하세요!';
-}}
+document.addEventListener("keydown", (e) => {
+    keys[e.key.toLowerCase()] = true;
+});
 
-function resetRound() {{ initGame(); }}
+document.addEventListener("keyup", (e) => {
+    keys[e.key.toLowerCase()] = false;
+});
 
-function openQuiz(siteName) {{
-  quizOpen = true;
-  targetSiteName = siteName;
-  currentQuiz = BUSAN_QUIZZES[Math.floor(Math.random() * BUSAN_QUIZZES.length)];
+function getMousePosition(e) {
+    const rect = canvas.getBoundingClientRect();
 
-  document.getElementById('quizQuestion').textContent = currentQuiz.q;
-  document.getElementById('quizHint').textContent = '';
+    mouse.x = (e.clientX - rect.left) * canvas.width / rect.width;
+    mouse.y = (e.clientY - rect.top) * canvas.height / rect.height;
+}
 
-  const optDiv = document.getElementById('quizOptions');
-  optDiv.innerHTML = '';
+canvas.addEventListener("mousemove", getMousePosition);
 
-  currentQuiz.options.forEach((opt, idx) => {{
-    const btn = document.createElement('button');
-    btn.textContent = opt;
-    btn.style.width = '100%';
-    btn.style.padding = '8px';
-    btn.onclick = () => checkQuizAnswer(idx);
-    optDiv.appendChild(btn);
-  }});
+// 마우스를 클릭하면 에너지 탄환 발사
+canvas.addEventListener("mousedown", (e) => {
+    if (gameOver) return;
 
-  document.getElementById('quizModal').style.display = 'block';
-}}
+    getMousePosition(e);
 
-function checkQuizAnswer(selectedIdx) {{
-  if (selectedIdx === currentQuiz.answer) {{
-    document.getElementById('quizModal').style.display = 'none';
-    quizOpen = false;
-    spike.planted = true;
-    spike.x = player.x;
-    spike.y = player.y;
-    spike.siteName = targetSiteName;
-    document.getElementById('statusMsg').textContent = `정답! ${{targetSiteName}} 사이트에 스파이크 설치 완료! 폭발까지 버티세요!`;
-  }} else {{
-    document.getElementById('quizHint').textContent = currentQuiz.hint;
-  }}
-}}
+    const dx = mouse.x - player.x;
+    const dy = mouse.y - player.y;
+    const distance = Math.sqrt(dx * dx + dy * dy);
 
-function circleRectCollide(cx, cy, cr, rx, ry, rw, rh) {{
-  let testX = Math.max(rx, Math.min(cx, rx + rw));
-  let testY = Math.max(ry, Math.min(cy, ry + rh));
-  let dx = cx - testX, dy = cy - testY;
-  return (dx * dx + dy * dy) < (cr * cr);
-}}
+    if (distance === 0) return;
 
-function distToSegment(px, py, x1, y1, x2, y2) {{
-  let l2 = (x2 - x1)**2 + (y2 - y1)**2;
-  if (l2 === 0) return Math.hypot(px - x1, py - y1);
-  let t = Math.max(0, Math.min(1, ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2));
-  return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
-}}
+    bullets.push({
+        x: player.x,
+        y: player.y,
+        vx: dx / distance * 10,
+        vy: dy / distance * 10
+    });
+});
 
-function resolveWalls(ent) {{
-  ent.x = Math.max(ent.r, Math.min(W - ent.r, ent.x));
-  ent.y = Math.max(ent.r, Math.min(H - ent.r, ent.y));
-  for (let w of walls) {{
-    if (circleRectCollide(ent.x, ent.y, ent.r, w.x, w.y, w.w, w.h)) {{
-      let cx = w.x + w.w / 2, cy = w.y + w.h / 2;
-      let ox = (ent.r + w.w / 2) - Math.abs(ent.x - cx);
-      let oy = (ent.r + w.h / 2) - Math.abs(ent.y - cy);
-      if (ox < oy) ent.x += ent.x < cx ? -ox : ox;
-      else ent.y += ent.y < cy ? -oy : oy;
-    }}
-  }}
-}}
+function drawBackground() {
+    // 부산 바다 느낌의 배경
+    let gradient = ctx.createLinearGradient(
+        0, 0, 0, 540
+    );
 
-window.addEventListener('keydown', e => {{
-  keys[e.code] = true;
-  if (gameState !== 'playing' || quizOpen) return;
-  if (e.code === 'KeyR' && player.reloadTimer <= 0 && player.ammo < player.maxAmmo) player.reloadTimer = 1.0;
-  if (e.code === 'KeyQ' && player.qCooldown <= 0) {{
-    cove = {{ active: true, x: player.x, y: player.y, r: 52, timer: 4.5 }};
-    player.qCooldown = 8.0;
-  }}
-  if (e.code === 'KeyE' && player.eCooldown <= 0) {{
-    waterWall = {{
-      active: true,
-      x1: player.x + Math.cos(player.angle) * 20,
-      y1: player.y + Math.sin(player.angle) * 20,
-      x2: player.x + Math.cos(player.angle) * 230,
-      y2: player.y + Math.sin(player.angle) * 230,
-      timer: 6.0
-    }};
-    player.eCooldown = 10.0;
-  }}
-}});
+    gradient.addColorStop(0, "#174e70");
+    gradient.addColorStop(1, "#071b32");
 
-window.addEventListener('keyup', e => keys[e.code] = false);
-canvas.addEventListener('mousemove', e => {{
-  const rect = canvas.getBoundingClientRect();
-  mouse.x = e.clientX - rect.left;
-  mouse.y = e.clientY - rect.top;
-}});
-canvas.addEventListener('mousedown', () => {{
-  if (gameState !== 'playing' || quizOpen) return;
-  if (player.ammo > 0 && player.reloadTimer <= 0) {{
-    shoot(player.x, player.y, player.angle, 'player', 680, 30);
-    player.ammo--;
-  }}
-}});
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 900, 540);
 
-function shoot(x, y, angle, owner, speed, dmg) {{
-  bullets.push({{
-    x: x + Math.cos(angle) * 18,
-    y: y + Math.sin(angle) * 18,
-    vx: Math.cos(angle) * speed,
-    vy: Math.sin(angle) * speed,
-    owner, dmg
-  }});
-}}
+    // 바다 물결
+    ctx.strokeStyle = "rgba(100,220,255,0.25)";
+    ctx.lineWidth = 2;
 
-function endRound(win, msg) {{
-  gameState = win ? 'win' : 'lose';
-  if (win) winCount++; else loseCount++;
-  document.getElementById('score').textContent = `${{winCount}} - ${{loseCount}}`;
-  document.getElementById('statusMsg').textContent = msg;
-}}
+    for (let i = 0; i < 5; i++) {
+        ctx.beginPath();
+        ctx.moveTo(0, 300 + i * 45);
+        ctx.lineTo(900, 300 + i * 45);
+        ctx.stroke();
+    }
 
-function update(dt) {{
-  if (gameState !== 'playing' || quizOpen) return;
+    // 건물
+    ctx.fillStyle = "#102d43";
 
-  if (!spike.planted) {{
-    roundTime -= dt;
-    if (roundTime <= 0) endRound(false, '시간 초과! 패배!');
-  }} else {{
-    spike.detonateTimer -= dt;
-    if (spike.detonateTimer <= 0) endRound(true, '스파이크 폭발 성공! 승리!');
-  }}
+    for (let i = 0; i < 12; i++) {
+        let x = i * 85;
 
-  if (player.reloadTimer > 0) {{
-    player.reloadTimer -= dt;
-    if (player.reloadTimer <= 0) player.ammo = player.maxAmmo;
-  }}
-  if (player.qCooldown > 0) player.qCooldown -= dt;
-  if (player.eCooldown > 0) player.eCooldown -= dt;
-  if (cove.active && (cove.timer -= dt) <= 0) cove.active = false;
-  if (waterWall.active && (waterWall.timer -= dt) <= 0) waterWall.active = false;
+        ctx.fillRect(
+            x,
+            170 + (i % 3) * 25,
+            65,
+            230
+        );
+    }
 
-  let dx = 0, dy = 0;
-  if (keys['KeyW']) dy -= 1;
-  if (keys['KeyS']) dy += 1;
-  if (keys['KeyA']) dx -= 1;
-  if (keys['KeyD']) dx += 1;
-  if (dx || dy) {{
-    let len = Math.hypot(dx, dy);
-    player.x += (dx / len) * player.speed * dt;
-    player.y += (dy / len) * player.speed * dt;
-  }}
-  resolveWalls(player);
-  player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+    // 건물 창문
+    ctx.fillStyle = "#53dfff";
 
-  for (let item of items) {{
-    if (item.active && Math.hypot(player.x - item.x, player.y - item.y) < player.r + 14) {{
-      if (item.type === 'heal') player.hp = Math.min(100, player.hp + 40);
-      if (item.type === 'ammo') {{ player.ammo = player.maxAmmo; player.reloadTimer = 0; }}
-      item.active = false;
-    }}
-  }}
+    for (let x = 0; x < 900; x += 85) {
+        for (let y = 200; y < 350; y += 35) {
+            ctx.fillRect(x + 12, y, 8, 12);
+            ctx.fillRect(x + 35, y, 8, 12);
+        }
+    }
+}
 
-  if (!spike.planted && !quizOpen) {{
-    let inSite = sites.find(s => Math.hypot(player.x - s.x, player.y - s.y) < s.r);
-    if (inSite && keys['KeyF']) {{
-      keys['KeyF'] = false;
-      openQuiz(inSite.name);
-    }}
-  }}
+function drawPlayer() {
+    if (imageReady) {
+        ctx.drawImage(
+            playerImage,
+            player.x - 25,
+            player.y - 25,
+            50,
+            50
+        );
+    } else {
+        ctx.fillStyle = "#00d9ff";
+        ctx.beginPath();
+        ctx.arc(
+            player.x,
+            player.y,
+            22,
+            0,
+            Math.PI * 2
+        );
+        ctx.fill();
+    }
+}
 
-  let aliveEnemies = 0;
-  for (let e of enemies) {{
-    if (!e.alive) continue;
-    aliveEnemies++;
-    let dist = Math.hypot(player.x - e.x, player.y - e.y);
-    let ang = Math.atan2(player.y - e.y, player.x - e.x);
-    if (dist < 390 && (e.shootTimer -= dt) <= 0) {{
-      shoot(e.x, e.y, ang + (Math.random() - 0.5) * 0.14, 'enemy', 430, 12);
-      e.shootTimer = 1.0 + Math.random() * 0.8;
-    }}
-  }}
-  if (aliveEnemies === 0) endRound(true, '적 전원 처치! 승리!');
+function drawBullets() {
+    ctx.fillStyle = "#00f0ff";
 
-  for (let i = bullets.length - 1; i >= 0; i--) {{
-    let b = bullets[i];
-    b.x += b.vx * dt; b.y += b.vy * dt;
+    bullets.forEach(b => {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, 6, 0, Math.PI * 2);
+        ctx.fill();
 
-    if (b.x < 0 || b.x > W || b.y < 0 || b.y > H ||
-        walls.some(w => b.x > w.x && b.x < w.x + w.w && b.y > w.y && b.y < w.y + w.h)) {{
-      bullets.splice(i, 1); continue;
-    }}
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = "#00eaff";
+        ctx.fill();
+        ctx.shadowBlur = 0;
+    });
+}
 
-    if (b.owner === 'enemy') {{
-      if ((cove.active && Math.hypot(b.x - cove.x, b.y - cove.y) < cove.r) ||
-          (waterWall.active && distToSegment(b.x, b.y, waterWall.x1, waterWall.y1, waterWall.x2, waterWall.y2) < 10)) {{
-        bullets.splice(i, 1); continue;
-      }}
-      if (Math.hypot(b.x - player.x, b.y - player.y) < player.r + 2) {{
-        player.hp -= b.dmg; bullets.splice(i, 1);
-        if (player.hp <= 0) {{ player.hp = 0; endRound(false, '적의 사격에 쓰러졌습니다! 패배!'); }}
-      }}
-    }} else {{
-      let hit = false;
-      for (let e of enemies) {{
-        if (e.alive && Math.hypot(b.x - e.x, b.y - e.y) < e.r + 3) {{
-          e.hp -= b.dmg;
-          if (e.hp <= 0) e.alive = false;
-          hit = true; break;
-        }}
-      }}
-      if (hit) bullets.splice(i, 1);
-    }}
-  }}
+function drawEnemies() {
+    enemies.forEach(enemy => {
+        ctx.fillStyle = "#ff5268";
 
-  document.getElementById('hp').textContent = player.hp;
-  document.getElementById('ammo').textContent = player.reloadTimer > 0 ? '재장전' : player.ammo;
-  document.getElementById('qStat').textContent = player.qCooldown <= 0 ? '준비' : player.qCooldown.toFixed(1) + 's';
-  document.getElementById('eStat').textContent = player.eCooldown <= 0 ? '준비' : player.eCooldown.toFixed(1) + 's';
-  document.getElementById('enemiesLeft').textContent = aliveEnemies;
-  document.getElementById('timer').textContent = spike.planted
-    ? `💣 ${{spike.detonateTimer.toFixed(1)}}s`
-    : `00:${{String(Math.max(0, Math.ceil(roundTime))).padStart(2, '0')}}`;
-}}
+        ctx.beginPath();
+        ctx.arc(
+            enemy.x,
+            enemy.y,
+            enemy.size,
+            0,
+            Math.PI * 2
+        );
+        ctx.fill();
 
-function draw() {{
-  ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = "white";
+        ctx.beginPath();
+        ctx.arc(
+            enemy.x,
+            enemy.y,
+            8,
+            0,
+            Math.PI * 2
+        );
+        ctx.fill();
+    });
+}
 
-  // 게임 화면 안쪽은 깔끔한 어두운 격자 배경 유지
-  ctx.fillStyle = '#12212e';
-  ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
-  for (let x = 0; x < W; x += 45) {{ ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }}
-  for (let y = 0; y < H; y += 45) {{ ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }}
+function spawnEnemy() {
+    enemies.push({
+        x: 40 + Math.random() * 820,
+        y: -20,
+        size: 20,
+        speed: 1.5 + Math.random() * 1.5
+    });
+}
 
-  for (let s of sites) {{
-    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 70, 85, 0.16)'; ctx.fill();
-    ctx.strokeStyle = '#ff4655'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = '#ff4655'; ctx.font = 'bold 28px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(s.name, s.x, s.y);
-  }}
+function update() {
+    if (gameOver) return;
 
-  for (let w of walls) {{
-    ctx.fillStyle = w.color; ctx.fillRect(w.x, w.y, w.w, w.h);
-    ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 2; ctx.strokeRect(w.x, w.y, w.w, w.h);
-  }}
+    // 캐릭터 이동
+    if (keys["w"] || keys["arrowup"]) {
+        player.y -= player.speed;
+    }
 
-  for (let item of items) {{
-    if (!item.active) continue;
-    ctx.beginPath(); ctx.arc(item.x, item.y, 12, 0, Math.PI * 2);
-    ctx.fillStyle = item.type === 'heal' ? '#10b981' : '#f59e0b'; ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(item.type === 'heal' ? '+' : 'A', item.x, item.y + 1);
-  }}
+    if (keys["s"] || keys["arrowdown"]) {
+        player.y += player.speed;
+    }
 
-  if (cove.active) {{
-    ctx.beginPath(); ctx.arc(cove.x, cove.y, cove.r, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(6, 182, 212, 0.25)'; ctx.fill();
-    ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 3; ctx.stroke();
-  }}
-  if (waterWall.active) {{
-    ctx.beginPath(); ctx.moveTo(waterWall.x1, waterWall.y1); ctx.lineTo(waterWall.x2, waterWall.y2);
-    ctx.strokeStyle = 'rgba(6, 182, 212, 0.78)'; ctx.lineWidth = 14; ctx.lineCap = 'round'; ctx.stroke();
-    ctx.strokeStyle = '#a5f3fc'; ctx.lineWidth = 4; ctx.stroke();
-  }}
+    if (keys["a"] || keys["arrowleft"]) {
+        player.x -= player.speed;
+    }
 
-  if (spike.planted) {{
-    let pulse = (Math.sin(performance.now() / 120) + 1) * 10;
-    ctx.beginPath(); ctx.arc(spike.x, spike.y, 10 + pulse, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 70, 85, 0.35)'; ctx.fill();
-    ctx.fillStyle = '#ff4655'; ctx.fillRect(spike.x - 6, spike.y - 6, 12, 12);
-  }}
+    if (keys["d"] || keys["arrowright"]) {
+        player.x += player.speed;
+    }
 
-  for (let e of enemies) {{
-    if (!e.alive) continue;
-    ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
-    ctx.fillStyle = '#ff4655'; ctx.fill();
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
-  }}
+    player.x = Math.max(25, Math.min(875, player.x));
+    player.y = Math.max(25, Math.min(515, player.y));
 
-  ctx.save();
-  ctx.translate(player.x, player.y);
-  ctx.rotate(player.angle);
-  if (harborLoaded) {{
-    ctx.drawImage(harborImg, -22, -22, 44, 44);
-  }} else {{
-    ctx.beginPath(); ctx.arc(0, 0, player.r, 0, Math.PI * 2);
-    ctx.fillStyle = '#06b6d4'; ctx.fill();
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = '#e2e8f0'; ctx.fillRect(8, -3, 14, 6);
-  }}
-  ctx.restore();
+    // 탄환 이동
+    bullets.forEach(b => {
+        b.x += b.vx;
+        b.y += b.vy;
+    });
 
-  for (let b of bullets) {{
-    ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, Math.PI * 2);
-    ctx.fillStyle = b.owner === 'player' ? '#facc15' : '#fb7185'; ctx.fill();
-  }}
+    bullets = bullets.filter(
+        b =>
+            b.x > 0 &&
+            b.x < 900 &&
+            b.y > 0 &&
+            b.y < 540
+    );
 
-  if (gameState !== 'playing') {{
-    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = gameState === 'win' ? '#22d3ee' : '#ff4655';
-    ctx.font = 'bold 48px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(gameState === 'win' ? 'VICTORY!' : 'DEFEAT', W / 2, H / 2);
-  }}
-}}
+    // 적 생성
+    spawnTimer++;
 
-function loop(now) {{
-  let dt = Math.min((now - lastTime) / 1000, 0.05);
-  lastTime = now;
-  update(dt); draw();
-  requestAnimationFrame(loop);
-}}
+    if (spawnTimer > 65) {
+        spawnEnemy();
+        spawnTimer = 0;
+    }
 
-initGame();
-requestAnimationFrame(loop);
+    // 적 이동
+    enemies.forEach(enemy => {
+        enemy.y += enemy.speed;
+    });
+
+    // 탄환과 적 충돌 확인
+    for (let i = enemies.length - 1; i >= 0; i--) {
+        let enemy = enemies[i];
+        let hit = false;
+
+        for (let j = bullets.length - 1; j >= 0; j--) {
+            let bullet = bullets[j];
+
+            let dx = enemy.x - bullet.x;
+            let dy = enemy.y - bullet.y;
+            let distance = Math.sqrt(dx * dx + dy * dy);
+
+            if (distance < enemy.size + 6) {
+                enemies.splice(i, 1);
+                bullets.splice(j, 1);
+                score += 10;
+                hit = true;
+                break;
+            }
+        }
+
+        if (hit) continue;
+
+        if (enemy.y > 540) {
+            enemies.splice(i, 1);
+        }
+    }
+}
+
+function drawUI() {
+    ctx.fillStyle = "white";
+    ctx.font = "bold 24px Arial";
+
+    ctx.fillText("SCORE : " + score, 20, 35);
+}
+
+function loop() {
+    update();
+
+    drawBackground();
+    drawEnemies();
+    drawBullets();
+    drawPlayer();
+    drawUI();
+
+    requestAnimationFrame(loop);
+}
+
+loop();
 </script>
+
 </body>
 </html>
 """
 
-components.html(game_html, height=640)
+game_html = game_html.replace(
+    "PLAYER_IMAGE",
+    player_json
+)
+
+components.html(
+    game_html,
+    height=600,
+    scrolling=False
+)
+```
